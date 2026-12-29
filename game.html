@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สุ่มเฉลย | สุ่มเฉลยบัดดี้</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/700.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header><div class="logo"><i class="fa-solid fa-gift" aria-hidden="true"></i></div><h1>สุ่มเฉลย</h1>
+<div class="mute" id="live" role="status" hidden><i class="fa-solid fa-circle" aria-hidden="true"></i> <span></span></div></header>
+<nav><a href="index.html"><i class="fa-solid fa-house" aria-hidden="true"></i> หน้าแรก</a><a href="upload.html"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> อัปโหลด</a><a href="list.html"><i class="fa-solid fa-users" aria-hidden="true"></i> รายชื่อ</a><a href="game.html" aria-current="page"><i class="fa-solid fa-shuffle" aria-hidden="true"></i> สุ่มเฉลย</a></nav>
+<div id="screen">
+  <div class="card center stage">
+    <div class="mute" id="left"></div>
+    <div class="mute">คนเดา</div>
+    <div class="avatar"><i class="fa-solid fa-circle-user" aria-hidden="true"></i></div>
+    <div class="big" id="who">?</div>
+    <div class="mute" id="no"></div>
+    <div id="guessBox" hidden>
+      <div class="mute">เดาว่าบัดดี้คือ</div>
+      <div class="big" id="guess"></div>
+      <p id="why"></p>
+    </div>
+    <div class="big" id="result"></div>
+  </div>
+  <div class="center">
+    <button class="main" id="draw"><i class="fa-solid fa-shuffle" aria-hidden="true"></i>สุ่มคนเดา</button>
+    <button id="show" disabled><i class="fa-solid fa-eye" aria-hidden="true"></i>เปิดคำเดา</button>
+    <button id="check" disabled hidden><i class="fa-solid fa-key" aria-hidden="true"></i>เฉลย</button>
+  </div>
+  <div class="center"><button id="back" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>กลับหน้าหลัก</button></div>
+  </div>
+  <div class="card"><b><i class="fa-solid fa-list-check" aria-hidden="true"></i>ออกไปแล้ว</b><ol id="done"></ol></div>
+  <div class="center"><button id="reset"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>เริ่มเกมใหม่</button></div>
+</main>
+<script src="app.js"></script>
+<script>
+let drawn = new Set(), queue = [], current = null, total = 0, timer = null, answers = {}, lastData = null;
+
+function readKey(){
+  answers = {};
+  store.get('key').split('\n').forEach(line => {
+    const [a, b] = line.split('=');
+    if (a && b && b.trim()) answers[norm(a)] = b.trim();
+  });
+  $('check').hidden = !Object.keys(answers).length;
+}
+// อัปเดตกองสุ่ม โดยคนที่ออกแล้วไม่กลับมา
+function refresh(){
+  if (timer || store.get('data') === lastData) return;
+  lastData = store.get('data');
+  queue = shuffle(load().filter(p => !drawn.has(norm(p.name))));
+  total = drawn.size + queue.length;
+  $('left').textContent = total ? `เหลือ ${queue.length} จาก ${total} คน` : 'ยังไม่มีคำตอบ ไปที่หน้าอัปโหลดก่อน';
+  if ($('show').disabled) drawButton();
+}
+function drawButton(){
+  $('draw').disabled = !queue.length;
+  $('draw').innerHTML = !queue.length && drawn.size ? icon('circle-check') + 'ครบทุกคนแล้ว'
+    : icon('shuffle') + (drawn.size ? 'สุ่มคนต่อไป' : 'สุ่มคนเดา');
+}
+function clearCard(){
+  $('guessBox').hidden = true; $('no').textContent = ''; $('result').textContent = ''; $('result').className = 'big';
+  $('show').disabled = true; $('check').disabled = true;
+}
+
+function openScreen(on){
+  $('screen').classList.toggle('open', on);
+  $('back').hidden = !on;
+  document.body.style.overflow = on ? 'hidden' : '';
+}
+// กลับได้เมื่อสุ่มเสร็จแล้ว ถ้ายังไม่ได้เปิดคำเดา ปุ่มเปิดยังอยู่ที่หน้าหลัก
+$('back').onclick = () => { if (!timer) openScreen(false); };
+
+$('draw').onclick = () => {
+  clearCard(); $('draw').disabled = true;
+  openScreen(true); $('screen').classList.add('rolling');
+  const names = queue.map(p => p.name);
+  let n = 0;
+  timer = setInterval(() => {
+    $('who').textContent = names[n % names.length];
+    if (++n > 28){
+      clearInterval(timer); timer = null;
+      $('screen').classList.remove('rolling');
+      current = queue.pop(); drawn.add(norm(current.name)); // ดึงออกจากกอง จะไม่ถูกสุ่มซ้ำ
+      $('who').textContent = current.name;
+      $('no').textContent = current.no ? `เลขที่ ${current.no}` : '';
+      $('left').textContent = `เหลือ ${queue.length} จาก ${total} คน`;
+      $('show').disabled = false;
+    }
+  }, 80);
+};
+
+$('show').onclick = () => {
+  $('guess').textContent = current.guess;
+  $('why').textContent = current.why ? `“${current.why}”` : '';
+  $('guessBox').hidden = false; $('show').disabled = true; $('check').disabled = false;
+  const li = document.createElement('li');
+  li.textContent = `${current.name} เดาว่า ${current.guess}`;
+  $('done').appendChild(li);
+  $('draw').disabled = !queue.length;
+  $('draw').innerHTML = queue.length ? icon('shuffle') + 'สุ่มคนต่อไป' : icon('circle-check') + 'ครบทุกคนแล้ว';
+};
+
+$('check').onclick = () => {
+  const real = answers[norm(current.name)];
+  const right = real && norm(real) === norm(current.guess);
+  const msg = !real ? 'ยังไม่ได้ใส่เฉลยของคนนี้' : right ? 'เดาถูก!' : `ผิด ตัวจริงคือ ${real}`;
+  $('result').className = 'big ' + (!real ? '' : right ? 'ok' : 'no');
+  $('result').innerHTML = real ? icon(right ? 'circle-check' : 'circle-xmark') + ' ' : '';
+  $('result').append(msg); // ใส่เป็นข้อความ กันโค้ดแปลกปลอมจากฟอร์ม
+  $('check').disabled = true;
+};
+
+$('reset').onclick = () => location.reload();
+readKey(); $('show').disabled = true; refresh(); live(refresh);
+</script>
+</body>
+</html>

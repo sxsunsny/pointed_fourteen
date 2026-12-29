@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>อัปโหลดข้อมูล | สุ่มเฉลยบัดดี้</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/700.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header><div class="logo"><i class="fa-solid fa-gift" aria-hidden="true"></i></div><h1>อัปโหลดข้อมูล</h1>
+<div class="mute" id="live" role="status" hidden><i class="fa-solid fa-circle" aria-hidden="true"></i> <span></span></div></header>
+<nav><a href="index.html"><i class="fa-solid fa-house" aria-hidden="true"></i> หน้าแรก</a><a href="upload.html" aria-current="page"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> อัปโหลด</a><a href="list.html"><i class="fa-solid fa-users" aria-hidden="true"></i> รายชื่อ</a><a href="game.html"><i class="fa-solid fa-shuffle" aria-hidden="true"></i> สุ่มเฉลย</a></nav>
+<div class="card">
+    <b><i class="fa-solid fa-file-import" aria-hidden="true"></i>1. ใส่คำตอบจากฟอร์ม</b>
+    <p class="mute">เปิด Google Sheets ของคำตอบ คัดลอกตั้งแต่แถวหัวตารางจนแถวสุดท้าย แล้ววางที่นี่ หรือเลือกไฟล์ CSV<br>หัวคอลัมน์ที่รองรับ: เจ้าคือใคร, เลขที่เท่าใด (เลขของคนตอบ), คิดว่าบัดเดอร์คือใคร</p>
+    <label for="url"><b>ลิงก์ Google Sheet</b></label>
+    <input type="url" id="url" placeholder="https://docs.google.com/spreadsheets/d/...">
+    <button type="button" id="pull"><i class="fa-solid fa-cloud-arrow-down" aria-hidden="true"></i>ดึงคำตอบ</button>
+    <p class="mute" id="status" role="status"></p>
+    <p class="mute">หรือวางข้อมูลเอง</p>
+    <textarea id="data" placeholder="ชื่อ,เดาว่าบัดดี้คือ,เหตุผล&#10;ตูน,มิ้น,ชอบให้ขนม&#10;มิ้น,บอส,&#10;บอส,ตูน,ลายมือคุ้น"></textarea>
+    <input type="file" id="file" accept=".csv,.tsv,.txt">
+  </div>
+  <div class="card">
+    <b><i class="fa-solid fa-key" aria-hidden="true"></i>2. เฉลยจริง (ไม่บังคับ)</b>
+    <p class="mute">บรรทัดละคู่ แบบ คนตอบ=บัดดี้ตัวจริง ถ้าใส่ไว้ เว็บจะบอกว่าเดาถูกหรือผิด</p>
+    <textarea id="key" placeholder="ตูน=มิ้น&#10;มิ้น=ตูน"></textarea>
+  </div>
+  <div class="card">
+    <label for="roster"><b><i class="fa-solid fa-users" aria-hidden="true"></i> 3. รายชื่อทั้งหมด (สำหรับแอดมิน)</b></label>
+    <p class="mute">บรรทัดละคน แบบ เลขที่ ชื่อ (ชื่อต้องตรงกับที่กรอกในฟอร์ม)</p>
+    <textarea id="roster" placeholder="1 ตูน&#10;2 มิ้น&#10;3 บอส"></textarea>
+  </div>
+<div class="center"><button class="main" id="save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>บันทึก</button><p id="saved" role="status"></p></div>
+</main>
+<script src="app.js"></script>
+<script>
+const fields = ['url', 'data', 'key', 'roster'];
+fields.forEach(f => { $(f).value = store.get(f); $(f).oninput = () => store.set(f, $(f).value); });
+$('file').onchange = async e => {
+  if (e.target.files[0]) { $('data').value = await e.target.files[0].text(); store.set('data', $('data').value); }
+};
+$('pull').onclick = async () => {
+  $('status').textContent = 'กำลังดึงข้อมูล...';
+  store.set('url', $('url').value);
+  try {
+    await fetchSheet(); $('data').value = store.get('data');
+    $('status').textContent = `ดึงแล้ว ได้ ${load().length} คน`;
+  } catch { $('status').textContent = 'ดึงไม่ได้ ตรวจลิงก์และการแชร์ชีต'; }
+};
+$('save').onclick = () => {
+  fields.forEach(f => store.set(f, $(f).value));
+  $('saved').textContent = `บันทึกแล้ว มีคำตอบ ${load().length} คน`;
+};
+</script>
+</body>
+</html>

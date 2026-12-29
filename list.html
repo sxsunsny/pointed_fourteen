@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ดูรายชื่อ | สุ่มเฉลยบัดดี้</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/700.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header><div class="logo"><i class="fa-solid fa-gift" aria-hidden="true"></i></div><h1>ดูรายชื่อ</h1>
+<div class="mute" id="live" role="status" hidden><i class="fa-solid fa-circle" aria-hidden="true"></i> <span></span></div></header>
+<nav><a href="index.html"><i class="fa-solid fa-house" aria-hidden="true"></i> หน้าแรก</a><a href="upload.html"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> อัปโหลด</a><a href="list.html" aria-current="page"><i class="fa-solid fa-users" aria-hidden="true"></i> รายชื่อ</a><a href="game.html"><i class="fa-solid fa-shuffle" aria-hidden="true"></i> สุ่มเฉลย</a></nav>
+<div class="card">
+  <b><i class="fa-solid fa-user-clock" aria-hidden="true"></i> ยังไม่ได้กรอก</b>
+  <p id="summary" role="status"></p>
+  <table><thead><tr><th>เลขที่</th><th>ชื่อ</th></tr></thead><tbody id="missing"></tbody></table>
+  <p class="mute" id="unknown"></p>
+</div>
+</main>
+<script src="app.js"></script>
+<script>
+function report(){
+  const rows = parse(store.get('data').trim());
+  const head = rows.shift() || [];
+  const col = columns(head);
+  const answered = rows.map(r => ({name: (r[col.name] || '').trim(), no: parseInt(r[col.no], 10)}))
+    .filter(a => a.name || a.no);
+
+  const roster = store.get('roster').split('\n')
+    .map(l => l.trim().match(/^(\d+)[\s.,)\-]*(.+)$/))
+    .filter(Boolean)
+    .map(m => ({no: Number(m[1]), name: m[2].trim()}))
+    .sort((a, b) => a.no - b.no);
+
+  const used = new Set();
+  const missing = roster.filter(p => {
+    // ถ้ามีเลขที่ในฟอร์ม ใช้เลขที่เป็นหลัก ไม่มีจึงเทียบชื่อ
+    const hit = answered.filter(a => a.no ? a.no === p.no : norm(a.name) === norm(p.name));
+    hit.forEach(a => used.add(a));
+    return !hit.length;
+  });
+
+  $('missing').innerHTML = '';
+  missing.forEach(p => {
+    const tr = document.createElement('tr');
+    tr.insertCell().textContent = p.no;
+    tr.insertCell().textContent = p.name;
+    $('missing').appendChild(tr);
+  });
+  $('summary').textContent = !roster.length ? 'ยังไม่ได้ใส่รายชื่อ (รูปแบบ: เลขที่ ชื่อ)'
+    : `กรอกแล้ว ${roster.length - missing.length} จาก ${roster.length} คน ยังขาด ${missing.length} คน`;
+  const extra = answered.filter(a => !used.has(a)).map(a => a.no ? `${a.name} (เลขที่ ${a.no})` : a.name);
+  $('unknown').textContent = roster.length && extra.length ? `คำตอบที่ไม่ตรงกับรายชื่อ: ${extra.join(', ')}` : '';
+}
+
+report();
+live(report);
+</script>
+</body>
+</html>
