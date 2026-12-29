@@ -34,7 +34,7 @@
   <div class="card center stage">
     <div class="stage-top">
       <div class="mute" id="left"></div>
-      <button type="button" class="history-btn" id="openHistory"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>ประวัติการเดา</button>
+      <button type="button" class="history-btn" id="openHistory"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>ประวัติที่ออกแล้ว</button>
     </div>
     <div class="mute">คนเดา</div>
     <div class="avatar"><i class="fa-solid fa-circle-user" aria-hidden="true"></i></div>
@@ -53,16 +53,15 @@
     <button id="check" disabled hidden><i class="fa-solid fa-key" aria-hidden="true"></i>เฉลย</button>
   </div>
   <div class="center"><button id="back" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>กลับหน้าหลัก</button></div>
-  </div>
-  <div class="card"><b><i class="fa-solid fa-list-check" aria-hidden="true"></i>ออกไปแล้ว</b><ol id="done"></ol></div>
-  <div class="center"><button id="reset"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>เริ่มเกมใหม่</button></div>
+</div>
+<div class="center"><button id="reset"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>เริ่มเกมใหม่</button></div>
 </main>
 
-<!-- Popup ประวัติการเดา -->
+<!-- Popup ประวัติที่ออกแล้ว -->
 <div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle" hidden>
   <div class="modal-box">
     <div class="modal-head">
-      <b id="historyTitle"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>ประวัติว่าใครเดาใคร</b>
+      <b id="historyTitle"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>ประวัติที่ออกแล้ว</b>
       <button type="button" class="modal-close" id="closeHistory" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
     <div class="modal-body" id="historyList"></div>
@@ -71,7 +70,7 @@
 
 <script src="app.js"></script>
 <script>
-let drawn = new Set(), queue = [], current = null, total = 0, timer = null, answers = {}, lastData = null, allPeople = [];
+let drawn = new Set(), history = [], queue = [], current = null, total = 0, timer = null, answers = {}, lastData = null;
 
 function readKey(){
   answers = {};
@@ -85,28 +84,30 @@ function readKey(){
 function renderHistory(){
   const box = $('historyList');
   box.innerHTML = '';
-  const list = allPeople.filter(p => p.guess);
-  if (!list.length) {
+  if (!history.length) {
     const p = document.createElement('p');
     p.className = 'mute center';
-    p.textContent = 'ยังไม่มีข้อมูลคำเดาในขณะนี้';
+    p.textContent = 'ยังไม่มีประวัติคนที่ออกไปแล้ว';
     box.appendChild(p);
     return;
   }
-  list.forEach(p => {
+  history.forEach((p, idx) => {
     const item = document.createElement('div');
     item.className = 'history-item';
 
     const line = document.createElement('div');
+    const num = document.createElement('span');
+    num.className = 'mute';
+    num.textContent = `${idx + 1}. `;
     const who = document.createElement('b');
-    who.textContent = (p.no ? `${p.no}. ` : '') + p.name;
+    who.textContent = p.name;
     const arrow = document.createElement('span');
     arrow.className = 'mute';
     arrow.textContent = ' เดาว่า ';
     const guess = document.createElement('span');
     guess.className = 'history-guess';
     guess.textContent = p.guess;
-    line.append(who, arrow, guess);
+    line.append(num, who, arrow, guess);
     item.appendChild(line);
 
     if (p.why) {
@@ -123,13 +124,10 @@ function renderHistory(){
 function refresh(){
   if (timer || store.get('data') === lastData) return;
   lastData = store.get('data');
-  const loaded = load();
-  allPeople = loaded;
-  queue = shuffle(loaded.filter(p => !drawn.has(norm(p.name))));
+  queue = shuffle(load().filter(p => !drawn.has(norm(p.name))));
   total = drawn.size + queue.length;
   $('left').textContent = total ? `เหลือ ${queue.length} จาก ${total} คน` : 'ยังไม่มีคำตอบ ไปที่หน้าอัปโหลดก่อน';
   if ($('show').disabled) drawButton();
-  if (!$('historyModal').hidden) renderHistory();
 }
 function drawButton(){
   $('draw').disabled = !queue.length;
@@ -172,9 +170,8 @@ $('show').onclick = () => {
   $('guess').textContent = current.guess;
   $('why').textContent = current.why ? `“${current.why}”` : '';
   $('guessBox').hidden = false; $('show').disabled = true; $('check').disabled = false;
-  const li = document.createElement('li');
-  li.textContent = `${current.name} เดาว่า ${current.guess}`;
-  $('done').appendChild(li);
+  history.push({name: current.name, guess: current.guess, why: current.why});
+  if (!$('historyModal').hidden) renderHistory();
   $('draw').disabled = !queue.length;
   $('draw').innerHTML = queue.length ? icon('shuffle') + 'สุ่มคนต่อไป' : icon('circle-check') + 'ครบทุกคนแล้ว';
 };
