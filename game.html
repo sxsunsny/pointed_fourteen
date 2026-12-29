@@ -23,6 +23,10 @@
   .history-item:last-child{border-bottom:0}
   .history-guess{color:var(--b);font-weight:700}
   .history-why{color:var(--mute);font-size:14px;margin-top:2px}
+  .stage-history{margin-top:16px;text-align:left;border-top:1px solid var(--line);padding-top:12px}
+  .stage-history b{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
+  .stage-history ol{margin:0;font-size:14px}
+  .stage-history li{padding:2px 0}
 </style>
 </head>
 <body>
@@ -46,6 +50,10 @@
       <p id="why"></p>
     </div>
     <div class="big" id="result"></div>
+    <div class="stage-history" id="stageHistory" hidden>
+      <b><i class="fa-solid fa-list-check" aria-hidden="true"></i> ประวัติรอบนี้</b>
+      <ol id="stageHistoryList"></ol>
+    </div>
   </div>
   <div class="center">
     <button class="main" id="draw"><i class="fa-solid fa-shuffle" aria-hidden="true"></i>สุ่มคนเดา</button>
@@ -79,6 +87,23 @@ function readKey(){
     if (a && b && b.trim()) answers[norm(a)] = b.trim();
   });
   $('check').hidden = !Object.keys(answers).length;
+}
+
+function renderStageHistory(){
+  const wrap = $('stageHistory');
+  const ol = $('stageHistoryList');
+  ol.innerHTML = '';
+  const isOpen = $('screen').classList.contains('open');
+  if (!isOpen || !history.length) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  history.forEach(p => {
+    const li = document.createElement('li');
+    li.textContent = `${p.name} เดาว่า ${p.guess}`;
+    ol.appendChild(li);
+  });
 }
 
 function renderHistory(){
@@ -143,6 +168,7 @@ function openScreen(on){
   $('screen').classList.toggle('open', on);
   $('back').hidden = !on;
   document.body.style.overflow = on ? 'hidden' : '';
+  renderStageHistory();
 }
 // กลับได้เมื่อสุ่มเสร็จแล้ว ถ้ายังไม่ได้เปิดคำเดา ปุ่มเปิดยังอยู่ที่หน้าหลัก
 $('back').onclick = () => { if (!timer) openScreen(false); };
@@ -171,6 +197,7 @@ $('show').onclick = () => {
   $('why').textContent = current.why ? `“${current.why}”` : '';
   $('guessBox').hidden = false; $('show').disabled = true; $('check').disabled = false;
   history.push({name: current.name, guess: current.guess, why: current.why});
+  renderStageHistory();
   if (!$('historyModal').hidden) renderHistory();
   $('draw').disabled = !queue.length;
   $('draw').innerHTML = queue.length ? icon('shuffle') + 'สุ่มคนต่อไป' : icon('circle-check') + 'ครบทุกคนแล้ว';
