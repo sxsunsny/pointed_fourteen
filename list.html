@@ -8,6 +8,96 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/700.css">
 <link rel="stylesheet" href="style.css">
+<style>
+  /* สไตล์สำหรับ Popup (Modal) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 17, 31, 0.55);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-backdrop[hidden] {
+    display: none;
+  }
+  .modal-box {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 20px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal-head b {
+    font-size: 18px;
+  }
+  .modal-head i {
+    color: var(--a);
+    margin-right: 6px;
+  }
+  .modal-close {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .modal-close i {
+    margin: 0;
+    color: var(--ink);
+  }
+  .modal-body {
+    overflow-y: auto;
+    flex: 1;
+  }
+  .history-item {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .history-item:last-child {
+    border-bottom: 0;
+  }
+  .history-guess {
+    color: var(--b);
+    font-weight: 700;
+  }
+  .history-why {
+    color: var(--mute);
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  .card-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+</style>
 </head>
 <body>
 <main>
@@ -24,7 +114,10 @@
 </nav>
 
 <div class="card">
-  <b><i class="fa-solid fa-user-clock" aria-hidden="true"></i> <span id="title">ยังไม่ได้กรอก</span></b>
+  <div class="card-head-row">
+    <b><i class="fa-solid fa-user-clock" aria-hidden="true"></i> <span id="title">ยังไม่ได้กรอก</span></b>
+    <button type="button" id="openHistory"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>ดูประวัติการเดา</button>
+  </div>
   <p id="summary" role="status"></p>
   <table>
     <thead><tr><th>เลขที่</th><th>ชื่อ</th></tr></thead>
@@ -42,8 +135,61 @@
 </div>
 </main>
 
+<!-- Popup ประวัติการเดา -->
+<div class="modal-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <b id="historyTitle"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>ประวัติว่าใครเดาใคร</b>
+      <button type="button" class="modal-close" id="closeHistory" aria-label="ปิดหน้าต่าง"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="modal-body" id="historyList"></div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 <script>
+let currentAnswered = [];
+
+function renderHistory(){
+  const box = $('historyList');
+  box.innerHTML = '';
+
+  const list = currentAnswered.filter(a => a.guess);
+  if (!list.length) {
+    const p = document.createElement('p');
+    p.className = 'mute center';
+    p.textContent = 'ยังไม่มีข้อมูลคำเดาในขณะนี้';
+    box.appendChild(p);
+    return;
+  }
+
+  list.forEach(a => {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+
+    const line = document.createElement('div');
+    const who = document.createElement('b');
+    who.textContent = (a.no ? `${a.no}. ` : '') + (a.name || '-');
+    const arrow = document.createElement('span');
+    arrow.className = 'mute';
+    arrow.textContent = ' เดาว่า ';
+    const guess = document.createElement('span');
+    guess.className = 'history-guess';
+    guess.textContent = a.guess;
+    line.append(who, arrow, guess);
+    item.appendChild(line);
+
+    if (a.why) {
+      const why = document.createElement('div');
+      why.className = 'history-why';
+      why.textContent = `“${a.why}”`;
+      item.appendChild(why);
+    }
+
+    box.appendChild(item);
+  });
+}
+
 function report(){
   const raw = store.get('data').trim();
   const rows = raw ? parse(raw) : [];
@@ -52,10 +198,14 @@ function report(){
   const answered = rows
     .map(r => ({
       name: (r[col.name] || '').trim(),
-      no: parseInt(r[col.no], 10) || 0
+      no: parseInt(r[col.no], 10) || 0,
+      guess: (r[col.guess] || '').trim(),
+      why: (r[col.why] || '').trim()
     }))
     .filter(a => a.name || a.no)
     .sort((a, b) => a.no - b.no);
+
+  currentAnswered = answered;
 
   const roster = store.get('roster').split('\n')
     .map(l => l.trim().match(/^(\d+)[\s.,)\-]*(.+)$/))
@@ -74,6 +224,7 @@ function report(){
 
     if (!answered.length) {
       $('summary').textContent = 'ยังไม่มีข้อมูลคำตอบจากชีต และยังไม่ได้ใส่รายชื่อในหน้าอัปโหลด';
+      if (!$('historyModal').hidden) renderHistory();
       return;
     }
 
@@ -84,6 +235,7 @@ function report(){
       $('missing').appendChild(tr);
     });
     $('summary').textContent = `กรอกแล้วทั้งหมด ${answered.length} คน (หากต้องการเช็กคนที่ยังไม่กรอก ให้ใส่รายชื่อในหน้าอัปโหลด)`;
+    if (!$('historyModal').hidden) renderHistory();
     return;
   }
 
@@ -124,7 +276,23 @@ function report(){
     .filter(a => !used.has(a))
     .map(a => a.no ? `${a.name} (เลขที่ ${a.no})` : a.name);
   $('unknown').textContent = extra.length ? `คำตอบที่ไม่ตรงกับรายชื่อ: ${extra.join(', ')}` : '';
+
+  if (!$('historyModal').hidden) renderHistory();
 }
+
+// เปิด / ปิด Popup ประวัติ
+$('openHistory').onclick = () => {
+  renderHistory();
+  $('historyModal').hidden = false;
+  document.body.style.overflow = 'hidden';
+};
+function closeModal(){
+  $('historyModal').hidden = true;
+  document.body.style.overflow = '';
+}
+$('closeHistory').onclick = closeModal;
+$('historyModal').onclick = e => { if (e.target === $('historyModal')) closeModal(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('historyModal').hidden) closeModal(); });
 
 report();
 live(report);
