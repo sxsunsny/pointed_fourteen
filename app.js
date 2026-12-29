@@ -2,8 +2,10 @@ const $ = id => document.getElementById(id);
 const icon = n => `<i class="fa-solid fa-${n}" aria-hidden="true"></i>`;
 const norm = s => s.trim().toLowerCase().replace(/\s+/g, '');
 // ข้อมูลที่ใช้ร่วมกันทุกหน้า เก็บในเบราว์เซอร์เครื่องนี้
+// ลิงก์ชีตคำตอบที่ฝังไว้
+const SHEET = 'https://docs.google.com/spreadsheets/d/1UdClU3nRoNilUfc-CBspIqMNbZ8MDHp8yb9nr-ClDhc/edit?resourcekey=&gid=1241777706#gid=1241777706';
 const store = {
-  get(k){ try { return localStorage.getItem('buddy.' + k) || ''; } catch { return ''; } },
+  get(k){ try { return localStorage.getItem('buddy.' + k) || (k === 'url' ? SHEET : ''); } catch { return k === 'url' ? SHEET : ''; } },
   set(k, v){ try { localStorage.setItem('buddy.' + k, v); } catch {} }
 };
 // อ่าน CSV หรือข้อความที่คัดลอกจาก Sheets (คั่นด้วยแท็บ)
